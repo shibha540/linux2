@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Red Hat Enterprise Linux 9 — Network Service Lab Terminal</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --gnome-bg: #242424;
+      --term-bg: #1e1e1e;
+      --term-header: #2d2d2d;
+      --term-border: #3c3c3c;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--gnome-bg);
+      color: #f2f2f2;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    .font-mono-term {
+      font-family: 'JetBrains Mono', 'DejaVu Sans Mono', 'Liberation Mono', 'Consolas', monospace;
+    }
+
+    /* Allow text selection inside terminal output */
+    .selectable-text,
+    .selectable-text * {
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+    }
+
+    /* GNOME Dark Thin Scrollbar */
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1e1e1e;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #666666;
+      border-radius: 9999px;
+      border: 2px solid #1e1e1e;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #808080;
+    }
+
+    /* RHEL 9 Wallpaper Deep Midnight Navy-to-Black Gradient */
+    .rhel9-wallpaper {
+      background:
+        radial-gradient(circle at 12% 22%, rgba(8, 12, 62, 0.72) 0%, rgba(0, 0, 18, 0) 46%),
+        radial-gradient(circle at 86% 88%, rgba(10, 14, 68, 0.65) 0%, rgba(0, 0, 16, 0) 42%),
+        radial-gradient(circle at 50% 48%, #04051c 0%, #01010c 52%, #000000 100%);
+    }
+
+    /* Workspace smooth transition between Overview and Desktop */
+    #workspace-card {
+      transition: all 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Overview mode positioning matching RHEL_9_GNOME.jpg (~86% width, ~76% height) */
+    .mode-overview #workspace-card {
+      width: 86vw;
+      height: 76vh;
+      border-radius: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+    }
+
+    /* Desktop mode positioning */
+    .mode-desktop #workspace-card {
+      position: fixed;
+      top: 26px;
+      left: 0;
+      width: 100vw;
+      height: calc(100vh - 26px);
+      border-radius: 0;
+      box-shadow: none;
+      cursor: default;
+    }
+
+    .mode-desktop #overview-search-wrap,
+    .mode-desktop #right-workspace-peek,
+    .mode-desktop #gnome-dock-wrap {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px);
+    }
+
+    #overview-search-wrap,
+    #right-workspace-peek,
+    #gnome-dock-wrap {
+      transition: opacity 0.25s ease, transform 0.28s ease;
+    }
+
+    /* Compact Bottom Floating Dock (Dash) */
+    .gnome-dock {
+      background: rgba(46, 46, 46, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      border-radius: 14px;
+      padding: 6px 10px;
+    }
+
+    .dock-item {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease;
+    }
+    .dock-item:hover {
+      transform: translateY(-4px) scale(1.06);
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    /* Adwaita Dark Header Button */
+    .adwaita-btn {
+      width: 32px;
+      height: 32px;
+      background: #3c3c3c;
+      border: 1px solid #222222;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #f2f2f2;
+      cursor: pointer;
+      transition: background-color 0.14s ease;
+    }
+    .adwaita-btn:hover {
+      background: #484848;
+    }
+    .adwaita-btn:active {
+      background: #2e2e2e;
+    }
+
+    /* Solid White Block Cursor */
+    @keyframes blinkBlock {
+      0%, 55% { opacity: 1; }
+      56%, 100% { opacity: 0; }
+    }
+    .white-block-cursor {
+      display: inline-block;
+      width: 9px;
+      height: 17px;
+      background-color: #ffffff;
+      vertical-align: text-bottom;
+      margin-left: 2px;
+      animation: blinkBlock 1s infinite;
+    }
+
+    /* Plain monochrome highlight for search matches */
+    .cmd-highlighted {
+      background-color: rgba(255, 255, 255, 0.14);
+      border-left: 2px solid #ffffff;
+    }
+
+    /* Terminal window shadow & transition */
+    #terminal-window {
+      border-radius: 12px;
+      border: 1px solid #3c3c3c;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    #terminal-window.term-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.98);
+    }
+    #terminal-window.term-maximized {
+      top: 26px !important;
+      left: 0 !important;
+      width: 100vw !important;
+      max-width: 100vw !important;
+      height: calc(100vh - 26px) !important;
+      max-height: calc(100vh - 26px) !important;
+      transform: none !important;
+      border-radius: 0 !important;
+      border-left: none !important;
+      border-right: none !important;
+      border-bottom: none !important;
+    }
+
+    /* Resize handle */
+    .resize-handle {
+      cursor: nwse-resize;
+    }
+  </style>
+</head>
+<body class="mode-overview overflow-hidden relative">
+
+  <!-- ==================== 1. GNOME TOP BAR (26px) ==================== -->
+  <header id="top-bar" class="fixed top-0 left-0 right-0 h-[26px] bg-[#000000] text-white flex items-center justify-between px-2 z-50 text-[12px] font-medium">
+    <!-- Left: Red Hat Icon + Activities Pill -->
+    <button id="btn-activities" class="flex items-center gap-1.5 px-2.5 h-[20px] rounded-full bg-white/15 hover:bg-white/25 transition-colors cursor-pointer" title="Toggle Activities Overview">
+      <svg class="w-3.5 h-3" viewBox="0 0 36 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M24.2 15.6c2.3 0 5.6-.5 5.6-3.2 0-.2 0-.5-.1-.7l-1.4-6c-.3-1.4-.6-2.1-3-3.3C23.4 1.5 19.4 0 18.2 0c-1.1 0-1.4 1.4-2.8 1.4-1.3 0-2.3-1.1-3.5-1.1-1.2 0-2 .8-2.6 2.5 0 0-1.6 4.5-1.8 5.2-.1.2-.1.5-.1.7 0 2.5 9.7 6.9 16.8 6.9z" fill="#EE0000"/>
+        <path d="M29.8 12.4c.1.5.1.9.1 1.4 0 3.7-4.2 5.7-9.7 5.7-7.4 0-13.9-4.3-13.9-7.2 0-.4.1-.8.3-1.2-2.6.1-6 0.6-6 3.6 0 4.9 11.6 10.9 20.8 10.9 7 0 11.7-3.2 11.7-7.4 0-2.9-1.8-4.7-3.3-5.8z" fill="#CC0000"/>
+        <path d="M29.8 12.4c.1.2.1.5.1.7 0 2.7-3.3 3.2-5.6 3.2-7.1 0-16.8-4.4-16.8-6.9 0-.2 0-.5.1-.7-.2.4-.3.8-.3 1.2 0 2.9 6.5 7.2 13.9 7.2 5.5 0 9.7-2 9.7-5.7 0-.5 0-.9-.1-1.4z" fill="#820000"/>
+      </svg>
+      <span class="tracking-tight text-[11.5px]">Activities</span>
+    </button>
+
+    <!-- Center: Live Clock -->
+    <div id="gnome-clock" class="px-2.5 h-[20px] flex items-center rounded-full hover:bg-white/15 cursor-default select-none font-semibold text-[11.5px] tracking-wide">
+      17 Dec 21:35
+    </div>
+
+    <!-- Right: Compact White System Tray Icons -->
+    <div class="flex items-center gap-2.5 px-2 h-[20px] rounded-full hover:bg-white/15 cursor-pointer" title="System Status: Connected">
+      <!-- Wired Network -->
+      <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="2" width="6" height="5" rx="1"/>
+        <rect x="2" y="17" width="6" height="5" rx="1"/>
+        <rect x="16" y="17" width="6" height="5" rx="1"/>
+        <path d="M12 7v5M5 17v-5h14v5"/>
+      </svg>
+      <!-- Volume -->
+      <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+      </svg>
+      <!-- Power -->
+      <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
+        <line x1="12" y1="2" x2="12" y2="12"/>
+      </svg>
+    </div>
+  </header>
+
+  <!-- ==================== 2. OVERVIEW / DESKTOP AREA ==================== -->
+  <main id="desktop-stage" class="relative w-full h-full pt-[26px] flex flex-col items-center justify-between pb-[68px]">
+
+    <!-- Compact Centered Search Bar (240px x 26px) -->
+    <div id="overview-search-wrap" class="relative mt-2.5 z-40 w-[240px]">
+      <div class="relative flex items-center">
+        <svg class="w-3.5 h-3.5 text-gray-400 absolute left-3 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input
+          id="overview-search-input"
+          type="text"
+          autocomplete="off"
+          placeholder="Type to search"
+          class="w-full h-[26px] bg-[#363636] hover:bg-[#3e3e3e] focus:bg-[#424242] text-gray-100 placeholder-gray-400 text-[12px] rounded-full pl-8 pr-3 outline-none border border-white/10 focus:border-white/25 transition-all"
+        />
+      </div>
+      <!-- Search Results Dropdown -->
+      <div id="overview-search-results" class="hidden absolute top-9 left-[-40px] right-[-40px] bg-[#2a2a2a]/98 backdrop-blur-md border border-white/15 rounded-xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-white/5 z-50">
+      </div>
+    </div>
+
+    <!-- Large Central Workspace Preview Card (~86vw x ~76vh) -->
+    <div id="workspace-container" class="relative w-full flex-1 flex items-center justify-center">
+      <div id="workspace-card" class="rhel9-wallpaper relative overflow-hidden flex items-center justify-center">
+        <!-- High-Precision Stylized RHEL 9 Ribbon Numeral SVG -->
+        <svg class="h-[66%] max-h-[460px] w-auto select-none pointer-events-none" viewBox="0 0 420 480" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="rhel9RedMain" x1="120" y1="60" x2="310" y2="410" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#6b0618"/>
+              <stop offset="38%" stop-color="#b31224"/>
+              <stop offset="72%" stop-color="#4e0c2c"/>
+              <stop offset="100%" stop-color="#13082e"/>
+            </linearGradient>
+            <linearGradient id="rhel9Indigo" x1="280" y1="90" x2="210" y2="430" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#2b0c3b"/>
+              <stop offset="55%" stop-color="#120c3c"/>
+              <stop offset="100%" stop-color="#05041a"/>
+            </linearGradient>
+            <linearGradient id="rhel9Stripe" x1="90" y1="50" x2="340" y2="420" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#d61c2a"/>
+              <stop offset="50%" stop-color="#9e1429"/>
+              <stop offset="100%" stop-color="#311254"/>
+            </linearGradient>
+          </defs>
+          <!-- Deep indigo outer shadow sweep -->
+          <path d="M235 62 C325 75, 352 155, 344 235 C334 335, 265 422, 138 426 L108 380 C215 375, 275 305, 282 225" fill="url(#rhel9Indigo)" opacity="0.9"/>
+          <!-- Main crimson body of the 9 -->
+          <path d="M205 64 C112 64, 66 128, 66 198 C66 268, 122 316, 196 316 C246 316, 286 286, 300 242 C292 330, 232 394, 128 408" stroke="url(#rhel9RedMain)" stroke-width="64" stroke-linecap="butt"/>
+          <!-- Layered fine curved ribbon stripes forming the iconic RHEL 9 twist -->
+          <g stroke="url(#rhel9Stripe)" fill="none" stroke-linecap="round">
+            <path d="M210 52 C110 52, 58 118, 58 198 C58 278, 118 326, 200 326 C264 326, 314 278, 318 202 C322 122, 276 52, 210 52" stroke-width="3.5" opacity="0.85"/>
+            <path d="M218 60 C122 60, 72 124, 72 198 C72 272, 128 316, 202 316 C262 316, 308 272, 312 200 C316 128, 274 60, 218 60" stroke-width="3" opacity="0.8"/>
+            <path d="M226 68 C134 68, 86 130, 86 198 C86 266, 138 306, 204 306 C260 306, 302 266, 306 198 C310 134, 272 68, 226 68" stroke-width="2.8" opacity="0.75"/>
+            <path d="M234 76 C146 76, 100 136, 100 198 C100 260, 148 296, 206 296 C258 296, 296 260, 300 196" stroke-width="2.5" opacity="0.7"/>
+            <!-- Tail curved striations -->
+            <path d="M326 186 C332 308, 260 402, 124 422" stroke-width="4" opacity="0.85"/>
+            <path d="M316 194 C320 304, 252 392, 120 410" stroke-width="3.2" opacity="0.8"/>
+            <path d="M306 202 C308 298, 244 382, 116 398" stroke-width="2.8" opacity="0.75"/>
+            <path d="M296 210 C296 292, 236 372, 112 386" stroke-width="2.5" opacity="0.7"/>
+            <path d="M286 218 C284 286, 228 362, 108 374" stroke-width="2.2" opacity="0.65"/>
+            <path d="M276 226 C272 280, 220 352, 104 362" stroke-width="2" opacity="0.6"/>
+          </g>
+          <!-- Pure black inner hole of the 9 -->
+          <ellipse cx="192" cy="190" rx="64" ry="58" transform="rotate(-10 192 190)" fill="#000000"/>
+        </svg>
+
+        <!-- Bottom-Right Red Hat Enterprise Linux Watermark -->
+        <div class="absolute bottom-5 right-6 flex items-center gap-2.5 select-none pointer-events-none">
+          <svg class="w-8 h-6" viewBox="0 0 36 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M24.2 15.6c2.3 0 5.6-.5 5.6-3.2 0-.2 0-.5-.1-.7l-1.4-6c-.3-1.4-.6-2.1-3-3.3C23.4 1.5 19.4 0 18.2 0c-1.1 0-1.4 1.4-2.8 1.4-1.3 0-2.3-1.1-3.5-1.1-1.2 0-2 .8-2.6 2.5 0 0-1.6 4.5-1.8 5.2-.1.2-.1.5-.1.7 0 2.5 9.7 6.9 16.8 6.9z" fill="#EE0000"/>
+            <path d="M29.8 12.4c.1.5.1.9.1 1.4 0 3.7-4.2 5.7-9.7 5.7-7.4 0-13.9-4.3-13.9-7.2 0-.4.1-.8.3-1.2-2.6.1-6 0.6-6 3.6 0 4.9 11.6 10.9 20.8 10.9 7 0 11.7-3.2 11.7-7.4 0-2.9-1.8-4.7-3.3-5.8z" fill="#CC0000"/>
+            <path d="M29.8 12.4c.1.2.1.5.1.7 0 2.7-3.3 3.2-5.6 3.2-7.1 0-16.8-4.4-16.8-6.9 0-.2 0-.5.1-.7-.2.4-.3.8-.3 1.2 0 2.9 6.5 7.2 13.9 7.2 5.5 0 9.7-2 9.7-5.7 0-.5 0-.9-.1-1.4z" fill="#820000"/>
+          </svg>
+          <div class="leading-[1.15] text-white">
+            <div class="text-[13px] font-bold tracking-tight">Red Hat</div>
+            <div class="text-[12px] font-normal text-gray-100">Enterprise Linux</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Narrow Right-Edge Workspace Peek -->
+      <div id="right-workspace-peek" class="hidden sm:block fixed right-[-12px] w-[28px] h-[76vh] rounded-2xl rhel9-wallpaper shadow-2xl border border-white/5 opacity-95 pointer-events-none"></div>
+    </div>
+
+  </main>
+
+  <!-- ==================== 3. BOTTOM FLOATING DOCK (DASH) ==================== -->
+  <nav id="gnome-dock-wrap" class="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-40">
+    <div class="gnome-dock flex items-center gap-1.5">
+
+      <!-- 1. Firefox -->
+      <button onclick="showDesktopToast('Firefox Browser')" class="dock-item relative group p-1 rounded-lg cursor-pointer" title="Firefox">
+        <svg class="w-9 h-9" viewBox="0 0 48 48">
+          <defs>
+            <radialGradient id="ffGlobe" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#7c3aed"/>
+              <stop offset="100%" stop-color="#312e81"/>
+            </radialGradient>
+            <linearGradient id="ffFox" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fbbf24"/>
+              <stop offset="50%" stop-color="#f97316"/>
+              <stop offset="100%" stop-color="#dc2626"/>
+            </linearGradient>
+          </defs>
+          <circle cx="24" cy="24" r="18" fill="url(#ffGlobe)"/>
+          <path d="M37 15c2 6 0 14-6 19-8 5-17 3-21-5-3-6-1-14 5-18-2 4-1 9 3 12 4 3 9 2 12-2 2-3 2-6 0-9 3 0 5 1 7 3z" fill="url(#ffFox)"/>
+          <path d="M13 13c3-4 9-6 14-5-3 2-5 5-4 8-4-1-8 0-10 3-1-2-1-4 0-6z" fill="#fde047"/>
+        </svg>
+        <span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 left-1/2 -translate-x-1/2 bg-black/90 text-white text-[11px] px-2 py-0.5 rounded whitespace-nowrap">Firefox</span>
+      </button>
+
+      <!-- 2. Files -->
+      <button onclick="showDesktopToast('Files')" class="dock-item relative group p-1 rounded-lg cursor-pointer" title="Files">
+        <svg class="w-9 h-9" viewBox="0 0 48 48">
+          <rect x="8" y="6" width="32" height="36" rx="5" fill="#2563eb"/>
+          <rect x="11" y="10" width="26" height="8" rx="2" fill="#60a5fa"/>
+          <rect x="20" y="13" width="8" height="2" rx="1" fill="#eff6ff"/>
+          <rect x="11" y="20" width="26" height="8" rx="2" fill="#3b82f6"/>
+          <rect x="20" y="23" width="8" height="2" rx="1" fill="#eff6ff"/>
+          <rect x="11" y="30" width="26" height="8" rx="2" fill="#1d4ed8"/>
+          <rect x="20" y="33" width="8" height="2" rx="1" fill="#eff6ff"/>
+        </svg>
+        <span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 left-1/2 -translate-x-1/2 bg-black/90 text-white text-[11px] px-2 py-0.5 rounded whitespace-nowrap">Files</span>
+      </button>
+
+      <!-- 3. Software -->
+      <button onclick="showDesktopToast('Software')" class="dock-item relative group p-1 rounded-lg cursor-pointer" title="Software">
+        <svg class="w-9 h-9" viewBox="0 0 48 48">
+          <path d="M17 14v-3a7 7 0 0 1 14 0v3" fill="none" stroke="#d1d5db" stroke-width="3" stroke-linecap="round"/>
+          <rect x="8" y="14" width="32" height="27" rx="5" fill="#f3f4f6"/>
+          <circle cx="19" cy="25" r="4" fill="#ef4444"/>
+          <polygon points="29,21 34,29 24,29" fill="#3b82f6"/>
+          <rect x="21" y="31" width="6" height="6" rx="1" fill="#f59e0b"/>
+        </svg>
+        <span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 left-1/2 -translate-x-1/2 bg-black/90 text-white text-[11px] px-2 py-0.5 rounded whitespace-nowrap">Software</span>
+      </button>
+
+      <!-- 4. Help -->
+      <button onclick="showDesktopToast('Linux Network Service Lab — Click Terminal to view all 9 assignments')" class="dock-item relative group p-1 rounded-lg cursor-pointer" title="Help">
+        <svg class="w-9 h-9" viewBox="0 0 48 48">
+          <circle cx="24" cy="24" r="17" fill="none" stroke="#f3f4f6" stroke-width="7"/>
+          <path d="M24 7a17 17 0 0 1 17 17" fill="none" stroke="#dc2626" stroke-width="7" stroke-dasharray="13 40" stroke-dashoffset="-6"/>
+          <path d="M41 24a17 17 0 0 1-17 17" fill="none" stroke="#dc2626" stroke-width="7" stroke-dasharray="13 40" stroke-dashoffset="-6"/>
+          <path d="M24 41a17 17 0 0 1-17-17" fill="none" stroke="#dc2626" stroke-width="7" stroke-dasharray="13 40" stroke-dashoffset="-6"/>
+          <path d="M7 24a17 17 0 0 1 17-17" fill="none" stroke="#dc2626" stroke-width="7" stroke-dasharray="13 40" stroke-dashoffset="-6"/>
+        </svg>
+        <span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 left-1/2 -translate-x-1/2 bg-black/90 text-white text-[11px] px-2 py-0.5 rounded whitespace-nowrap">Help</span>
+      </button>
+
+      <!-- 5. Terminal (PRIMARY INTERACTIVE TRIGGER) -->
+      <button id="dock-terminal-btn" class="dock-item relative group p-1 rounded-lg cursor-pointer" title="Terminal">
+        <svg class="w-9 h-9" viewBox="0 0 48 48">
+          <rect x="6" y="8" width="36" height="32" rx="6" fill="#262626" stroke="#808080" stroke-width="2"/>
+          <path d="M14 19l6 5-6 5" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="24" y1="29" x2="34" y2="29" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <span id="terminal-active-dot" class="hidden absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-white"></span>
+        <span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 left-1/2 -translate-x-1/2 bg-black/90 text-white text-[11px] px-2 py-0.5 rounded whitespace-nowrap">Terminal</span>
+      </button>
+
+      <div class="w-px h-6 bg-white/15 mx-0.5"></div>
+
+      <!-- 6. Show Applications (3x3 White Dot Grid) -->
+      <button id="dock-apps-btn" class="dock-item relative group p-1 rounded-lg cursor-pointer" title="Show Applications">
+        <svg class="w-9 h-9 text-white" viewBox="0 0 48 48" fill="currentColor">
+          <circle cx="15" cy="15" r="2.8"/><circle cx="24" cy="15" r="2.8"/><circle cx="33" cy="15" r="2.8"/>
+          <circle cx="15" cy="24" r="2.8"/><circle cx="24" cy="24" r="2.8"/><circle cx="33" cy="24" r="2.8"/>
+          <circle cx="15" cy="33" r="2.8"/><circle cx="24" cy="33" r="2.8"/><circle cx="33" cy="33" r="2.8"/>
+        </svg>
+        <span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 left-1/2 -translate-x-1/2 bg-black/90 text-white text-[11px] px-2 py-0.5 rounded whitespace-nowrap">Show Applications</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== 4. SHOW APPLICATIONS (9 LABS GRID MODAL) ==================== -->
+  <div id="apps-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-4">
+    <div class="bg-[#282828] border border-white/15 rounded-2xl max-w-3xl w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <h2 class="text-base font-semibold text-white">Linux Network Service Lab Assignments</h2>
+          <p class="text-xs text-gray-400">Select an assignment to open in GNOME Terminal</p>
+        </div>
+        <button id="close-apps-modal" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-gray-200 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="apps-modal-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. AUTHENTIC RHEL 9 ADWAITA DARK GNOME TERMINAL (VISUAL VIEWER) ==================== -->
+  <section
+    id="terminal-window"
+    class="term-hidden term-maximized fixed z-30 flex flex-col bg-[#1e1e1e] overflow-hidden"
+    style="top: 26px; left: 0; width: 100vw; height: calc(100vh - 26px);"
+  >
+    <!-- Adwaita Dark Header Bar (height: 44px, #303030) -->
+    <div id="terminal-titlebar" class="relative h-[44px] bg-[#303030] border-b border-[#1b1b1b] flex items-center justify-between px-2.5 cursor-move shrink-0">
+
+      <!-- Left: New Tab / Switch Assignment Button -->
+      <div class="relative flex items-center">
+        <button id="btn-new-tab-menu" class="adwaita-btn" title="Switch Assignment (All or 01–09)">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2"/>
+            <line x1="12" y1="9" x2="12" y2="15"/>
+            <line x1="9" y1="12" x2="15" y2="12"/>
+          </svg>
+        </button>
+
+        <!-- GNOME Popover for Assignment Switcher -->
+        <div id="assignments-popover" class="hidden absolute top-[40px] left-0 w-80 bg-[#2d2d2d] border border-[#484848] rounded-lg shadow-2xl py-1.5 z-50">
+          <div class="px-3 py-1 text-[11px] font-semibold text-gray-400 uppercase tracking-wider border-b border-white/10 mb-1">
+            Select Assignment
+          </div>
+          <button id="popover-show-all" class="w-full text-left px-3.5 py-1.5 text-[12px] text-[#f2f2f2] hover:bg-white/10 cursor-pointer font-semibold">
+            All Assignments (01–09)
+          </button>
+          <div class="my-1 border-t border-white/10"></div>
+          <div id="popover-lab-list" class="max-h-72 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <!-- Center: Bold White Title -->
+      <div id="terminal-title-text" class="text-[13.5px] font-bold text-[#f2f2f2] truncate px-3 select-none">
+        root@localhost:~
+      </div>
+
+      <!-- Right: Search + Hamburger Menu + Close (×) -->
+      <div class="relative flex items-center gap-1.5">
+        <!-- Search Button -->
+        <button id="btn-term-search" class="adwaita-btn" title="Search in Terminal (Ctrl+F)">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+        </button>
+
+        <!-- Hamburger Menu Button -->
+        <button id="btn-hamburger-menu" class="adwaita-btn" title="Terminal Menu">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="17" x2="20" y2="17"/>
+          </svg>
+        </button>
+
+        <!-- Clean Close Button (×, crisp white) -->
+        <button id="btn-term-close" class="w-7 h-7 ml-1 rounded-full hover:bg-white/10 flex items-center justify-center text-[#ffffff] cursor-pointer transition-colors" title="Close">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+
+        <!-- GNOME Hamburger Menu Popover -->
+        <div id="hamburger-popover" class="hidden absolute top-[40px] right-8 w-60 bg-[#2d2d2d] border border-[#484848] rounded-lg shadow-2xl py-1.5 z-50 text-[12.5px] text-[#f2f2f2]">
+          <div class="px-3.5 py-1.5 flex items-center justify-between border-b border-white/10 mb-1">
+            <span class="text-[12px] text-gray-300">Font Size</span>
+            <div class="flex items-center gap-1">
+              <button id="menu-font-dec" class="px-2 py-0.5 rounded bg-[#383838] hover:bg-[#4a4a4a] text-xs cursor-pointer">-</button>
+              <button id="menu-font-reset" class="px-2 py-0.5 rounded bg-[#383838] hover:bg-[#4a4a4a] text-[11px] cursor-pointer">100%</button>
+              <button id="menu-font-inc" class="px-2 py-0.5 rounded bg-[#383838] hover:bg-[#4a4a4a] text-xs cursor-pointer">+</button>
+            </div>
+          </div>
+          <button id="menu-toggle-max" class="w-full text-left px-3.5 py-2 hover:bg-white/10 cursor-pointer flex items-center justify-between">
+            <span id="menu-max-label">Restore Window</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-Terminal Search Bar (Hidden by default) -->
+    <div id="term-search-bar" class="hidden bg-[#242424] border-b border-[#3a3a3a] px-3 py-1.5 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 flex-1">
+        <svg class="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="term-search-input" type="text" placeholder="Filter commands in terminal..." class="bg-transparent text-xs text-white placeholder-gray-400 outline-none flex-1 font-mono-term" />
+        <span id="term-search-count" class="text-[11px] text-gray-300 font-mono-term"></span>
+      </div>
+      <button id="btn-close-term-search" class="text-gray-300 hover:text-white text-xs px-1.5 cursor-pointer">Esc</button>
+    </div>
+
+    <!-- Terminal Body (#1e1e1e, strictly plain white text #f2f2f2 / #ffffff ONLY) -->
+    <div id="term-screen" class="flex-1 bg-[#1e1e1e] px-[22px] py-[18px] overflow-y-auto font-mono-term text-[14px] leading-[1.5] text-[#f2f2f2] selectable-text">
+      <!-- Rendered Visual Command Prompt Record -->
+      <div id="term-output"></div>
+
+      <!-- Purely Visual Static Terminal Prompt with Solid White Blinking Block Cursor -->
+      <div class="mt-3 px-1 py-0.5 text-[#f2f2f2] select-none flex items-center">
+        <span>[root@localhost ~]# </span><span class="white-block-cursor"></span>
+      </div>
+    </div>
+
+    <!-- Bottom-Right Resize Handle -->
+    <div id="term-resize-handle" class="resize-handle absolute bottom-0 right-0 w-4 h-4 z-20"></div>
+  </section>
+
+  <!-- Toast Notification -->
+  <div id="toast-box" class="fixed top-9 right-4 z-[60] bg-[#2c2c2c] border border-[#484848] text-white text-xs px-3 py-1.5 rounded-lg shadow-2xl opacity-0 pointer-events-none transition-all duration-200 translate-y-[-4px]">
+  </div>
+
+  <!-- ==================== 6. APPLICATION LOGIC & EXACT DATASET ==================== -->
+  <script>
+    // =========================================================================
+    // EXACT DATASET OF ALL 9 ASSIGNMENTS & COMMANDS (VERBATIM)
+    // =========================================================================
+    const LAB_ASSIGNMENTS = [
+      {
+        id: 1,
+        code: "Assignment 01",
+        title: "Disk Quota Configuration",
+        shellTitle: "root@localhost:~",
+        commands: [
+          { prefix: "[root@localhost ~]# ", cmd: "lsblk" },
+          { prefix: "[root@localhost ~]# ", cmd: "fdisk /dev/sda" },
+          { prefix: "[root@localhost ~]# ", cmd: "lsblk" },
+          { prefix: "[root@localhost ~]# ", cmd: "mkfs.ext4 /dev/sda1" },
+          { prefix: "[root@localhost ~]# ", cmd: "mkdir /sda_mount" },
+          { prefix: "[root@localhost ~]# ", cmd: "mount /dev/sda1 /sda_mount" },
+          { prefix: "[root@localhost ~]# ", cmd: "vim /etc/mtab" },
+          { prefix: "[root@localhost ~]# ", cmd: "vim /etc/fstab" },
+          { prefix: "[root@localhost ~]# ", cmd: "chmod 777 /sda_mount" },
+          { prefix: "[root@localhost ~]# ", cmd: "useradd a" },
+          { prefix: "[root@localhost ~]# ", cmd: "passwd a" },
+          { prefix: "[root@localhost ~]# ", cmd: "useradd b" },
+          { prefix: "[root@localhost ~]# ", cmd: "passwd b" },
+          { prefix: "[root@localhost ~]# ", cmd: "useradd c" },
+          { prefix: "[root@localhost ~]# ", cmd: "passwd c" },
+          { prefix: "[root@localhost ~]# ", cmd: "groupadd alpha" },
+          { prefix: "[root@localhost ~]# ", cmd: "usermod -g alpha b" },
+          { prefix: "[root@localhost ~]# ", cmd: "usermod -g alpha c" },
+          { prefix: "[root@localhost ~]# ", cmd: "yum install quota" },
+          { prefix: "[root@localhost ~]# ", cmd: "vim /etc/fstab" },
+          { prefix: "[root@localhost ~]# ", cmd: "mount -o remount /sda_mount" },
+          { prefix: "[root@localhost ~]# ", cmd: "mount -a" },
+          { prefix: "[root@localhost ~]# ", cmd: "mount | grep /sda_mount" },
+          { prefix: "[root@localhost ~]# ", cmd: "quotacheck -cug /sda_mount" },
+          { prefix: "[root@localhost ~]# ", cmd: "ls /sda_mount" },
+          { prefix: "[root@localhost ~]# ", cmd: "edquota a" },
+          { prefix: "[root@localhost ~]# ", cmd: "quotaon /sda_mount" },
+          { prefix: "[root@localhost ~]# ", cmd: "su - a" },
+          { prefix: "[a@localhost ~]$ ", cmd: "cd /sda_mount" },
+          { prefix: "[a@localhost sda_mount]$ ", cmd: "touch a{1..10}.txt" },
+          { prefix: "[a@localhost sda_mount]$ ", cmd: "touch a{11..20}.txt" },
+          { prefix: "[root@localhost ~]# ", cmd: "chgrp alpha /sda_mount" },
+          { prefix: "[root@localhost ~]# ", cmd: "edquota -g alpha" },
+          { prefix: "[root@localhost ~]# ", cmd: "quotaoff /sda_mount" },
+          { prefix: "[root@localhost ~]# ", cmd: "quotaon /sda_mount" },
+          { prefix: "[root@localhost ~]# ", cmd: "su - b" },
+          { prefix: "[b@localhost ~]$ ", cmd: "cd /sda_mount" },
+          { prefix: "[b@localhost sda_mount]$ ", cmd: "touch test{1..190}.txt" }
+        ]
+      },
+      {
+        id: 2,
+        code: "Assignment 02",
+        title: "Network Configuration",
+        shellTitle: "root@localhost:~",
+        commands: [
+          { prefix: "[root@localhost ~]# ", cmd: "nmcli connection modify ens160 ipv4.addresses 192.168.10.2/24 ipv4.gateway 192.168.10.1 ipv4.method manual" },
+          { prefix: "[root@localhost ~]# ", cmd: "nmcli connection down ens160" },
+          { prefix: "[root@localhost ~]# ", cmd: "nmcli connection up ens160" },
+          { prefix: "[root@localhost ~]# ", cmd: "ip addr" },
+          { prefix: "[root@localhost ~]# ", cmd: "nmtui" }
+        ]
+      },
+      {
+        id: 3,
+        code: "Assignment 03",
+        title: "Configure the DNS Server",
+        shellTitle: "root@srv:/var/named",
+        commands: [
+          { prefix: "[root@localhost ~]# ", cmd: "hostnamectl set-hostname srv.tata.com" },
+          { prefix: "[root@localhost ~]# ", cmd: "hostnamectl" },
+          { prefix: "[root@srv ~]# ", cmd: "yum install bind* --allowerasing" },
+          { prefix: "[root@srv ~]# ", cmd: "vim /etc/hosts" },
+          { prefix: "[root@srv ~]# ", cmd: "systemctl start NetworkManager" },
+          { prefix: "[root@srv ~]# ", cmd: "vim /etc/sysconfig/network" },
+          { prefix: "[root@srv ~]# ", cmd: "vim /etc/resolv.conf" },
+          { prefix: "[root@srv ~]# ", cmd: "vim /etc/named.conf" },
+          { prefix: "[root@srv ~]# ", cmd: "vim /etc/named.rfc1912.zones" },
+          { prefix: "[root@srv ~]# ", cmd: "cd /var/named" },
+          { prefix: "[root@srv named]# ", cmd: "cp named.localhost forward.zone" },
+          { prefix: "[root@srv named]# ", cmd: "cp named.loopback reverse.zone" },
+          { prefix: "[root@srv named]# ", cmd: "vim reverse.zone" },
+          { prefix: "[root@srv named]# ", cmd: "vim forward.zone" },
+          { prefix: "[root@srv named]# ", cmd: "chgrp named forward.zone" },
+          { prefix: "[root@srv named]# ", cmd: "chgrp named reverse.zone" },
+          { prefix: "[root@srv named]# ", cmd: "systemctl enable --now named" },
+          { prefix: "[root@srv named]# ", cmd: "systemctl status named" },
+          { prefix: "[root@srv named]# ", cmd: "nslookup 192.168.10.1" },
+          { prefix: "[root@srv named]# ", cmd: "nslookup srv.tata.com" },
+          { prefix: "[root@srv named]# ", cmd: "dig 192.168.10.1" }
+        ]
+      },
+      {
+        id: 4,
+        code: "Assignment 04",
+        title: "Implementation of the DHCP Server",
+        shellTitle: "root@localhost:/etc/dhcp",
+        commands: [
+          { prefix: "[root@localhost ~]# ", cmd: "mkdir /redhat" },
+          { prefix: "[root@localhost ~]# ", cmd: "lsblk" },
+          { prefix: "[root@localhost ~]# ", cmd: "cd /etc/yum.repos.d/" },
+          { prefix: "[root@localhost yum.repos.d]# ", cmd: "touch linux.repo" },
+          { prefix: "[root@localhost yum.repos.d]# ", cmd: "vim linux.repo" },
+          { prefix: "[root@localhost yum.repos.d]# ", cmd: "yum clean all" },
+          { prefix: "[root@localhost yum.repos.d]# ", cmd: "yum makecache" },
+          { prefix: "[root@localhost ~]# ", cmd: "yum install dhcp-server" },
+          { prefix: "[root@localhost ~]# ", cmd: "cd /etc/dhcp/" },
+          { prefix: "[root@localhost dhcp]# ", cmd: "ls -l" },
+          { prefix: "[root@localhost dhcp]# ", cmd: "vim dhcpd.conf" },
+          { prefix: "[root@localhost dhcp]# ", cmd: "cp /usr/share/doc/dhcp-server/dhcpd.conf.example /etc/dhcp/dhcpd.conf" },
+          { prefix: "[root@localhost dhcp]# ", cmd: "vim dhcpd.conf" },
+          { prefix: "[root@localhost dhcp]# ", cmd: "vim /etc/rsyslog.conf" },
+          { prefix: "[root@localhost dhcp]# ", cmd: "chkconfig dhcpd on" },
+          { prefix: "[root@localhost dhcp]# ", cmd: "systemctl enable dhcpd" },
+          { prefix: "[root@localhost dhcp]# ", cmd: "systemctl start dhcpd" },
+          { prefix: "[root@localhost dhcp]# ", cmd: "systemctl status dhcpd" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --add-service=dhcp --permanent" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --reload" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --list-services" },
+          { prefix: "[root@client ~]# ", cmd: "yum install dhcp-client" },
+          { prefix: "[root@client ~]# ", cmd: "dhclient -r ens160" },
+          { prefix: "[root@client ~]# ", cmd: "dhclient ens160" },
+          { prefix: "[root@client ~]# ", cmd: "ip addr" },
+          { prefix: "[root@client ~]# ", cmd: "ip addr show ens160" }
+        ]
+      },
+      {
+        id: 5,
+        code: "Assignment 05",
+        title: "Apache HTTPD Web Service and Its Configuration",
+        shellTitle: "root@bwu:/etc/httpd/conf.d",
+        commands: [
+          { prefix: "[root@localhost ~]# ", cmd: "yum install httpd" },
+          { prefix: "[root@localhost ~]# ", cmd: "cd /var/www/html" },
+          { prefix: "[root@localhost html]# ", cmd: "vim index.html" },
+          { prefix: "[root@localhost html]# ", cmd: "systemctl enable httpd" },
+          { prefix: "[root@localhost html]# ", cmd: "systemctl start httpd" },
+          { prefix: "[root@localhost html]# ", cmd: "systemctl status httpd" },
+          { prefix: "[root@localhost html]# ", cmd: "curl http://192.168.10.1" },
+          { prefix: "[root@localhost ~]# ", cmd: "ifconfig ens160:1 192.168.10.2" },
+          { prefix: "[root@localhost ~]# ", cmd: "ifconfig ens160:2 192.168.10.3" },
+          { prefix: "[root@localhost ~]# ", cmd: "ifconfig" },
+          { prefix: "[root@localhost ~]# ", cmd: "ip addr show ens160" },
+          { prefix: "[root@localhost ~]# ", cmd: "cd /etc/httpd/conf.d" },
+          { prefix: "[root@localhost conf.d]# ", cmd: "vim vhost1.conf" },
+          { prefix: "[root@localhost conf.d]# ", cmd: "vim vhost2.conf" },
+          { prefix: "[root@localhost conf.d]# ", cmd: "cd /var/www/html" },
+          { prefix: "[root@localhost html]# ", cmd: "mkdir vhost1" },
+          { prefix: "[root@localhost html]# ", cmd: "mkdir vhost2" },
+          { prefix: "[root@localhost html]# ", cmd: "cd vhost1" },
+          { prefix: "[root@localhost vhost1]# ", cmd: "vim index.html" },
+          { prefix: "[root@localhost vhost1]# ", cmd: "cd .." },
+          { prefix: "[root@localhost html]# ", cmd: "cd vhost2" },
+          { prefix: "[root@localhost vhost2]# ", cmd: "vim index.html" },
+          { prefix: "[root@localhost vhost2]# ", cmd: "systemctl restart httpd" },
+          { prefix: "[root@localhost vhost2]# ", cmd: "curl http://192.168.10.2" },
+          { prefix: "[root@localhost vhost2]# ", cmd: "curl http://192.168.10.3" },
+          { prefix: "[root@localhost ~]# ", cmd: "cd /var/www/html" },
+          { prefix: "[root@localhost html]# ", cmd: "mkdir web1" },
+          { prefix: "[root@localhost html]# ", cmd: "mkdir web2" },
+          { prefix: "[root@localhost html]# ", cmd: "cd web1" },
+          { prefix: "[root@localhost web1]# ", cmd: "vim index.html" },
+          { prefix: "[root@localhost web1]# ", cmd: "cd .." },
+          { prefix: "[root@localhost html]# ", cmd: "cd web2" },
+          { prefix: "[root@localhost web2]# ", cmd: "vim index.html" },
+          { prefix: "[root@localhost web2]# ", cmd: "cd /etc/httpd/conf.d" },
+          { prefix: "[root@localhost conf.d]# ", cmd: "vim web.conf" },
+          { prefix: "[root@localhost conf.d]# ", cmd: "vim /etc/hosts" },
+          { prefix: "[root@localhost conf.d]# ", cmd: "systemctl restart httpd" },
+          { prefix: "[root@localhost conf.d]# ", cmd: "systemctl status httpd" },
+          { prefix: "[root@localhost conf.d]# ", cmd: "curl http://bwu.com" },
+          { prefix: "[root@localhost conf.d]# ", cmd: "curl http://bnc.com" },
+          { prefix: "[root@localhost ~]# ", cmd: "hostnamectl set-hostname bwu.com" },
+          { prefix: "[root@localhost ~]# ", cmd: "hostnamectl" },
+          { prefix: "[root@bwu ~]# ", cmd: "nmcli connection up ens160" },
+          { prefix: "[root@bwu ~]# ", cmd: "yum install -y httpd openssl mod_ssl" },
+          { prefix: "[root@bwu ~]# ", cmd: "openssl req -x509 -nodes -days 365 -newkey rsa:1024 -keyout server.key -out server.crt" },
+          { prefix: "[root@bwu ~]# ", cmd: "ls -l" },
+          { prefix: "[root@bwu ~]# ", cmd: "cp server.crt /etc/pki/tls/certs" },
+          { prefix: "[root@bwu ~]# ", cmd: "cp server.key /etc/pki/tls/private" },
+          { prefix: "[root@bwu ~]# ", cmd: "cd /etc/httpd/conf.d" },
+          { prefix: "[root@bwu conf.d]# ", cmd: "ll" },
+          { prefix: "[root@bwu conf.d]# ", cmd: "vim ssl.conf" },
+          { prefix: "[root@bwu conf.d]# ", cmd: "vim http.conf" },
+          { prefix: "[root@bwu conf.d]# ", cmd: "httpd -t" },
+          { prefix: "[root@bwu conf.d]# ", cmd: "apachectl configtest" },
+          { prefix: "[root@bwu conf.d]# ", cmd: "cd /var/www/html" },
+          { prefix: "[root@bwu html]# ", cmd: "mkdir webs1 webs2" },
+          { prefix: "[root@bwu html]# ", cmd: "cd webs1" },
+          { prefix: "[root@bwu webs1]# ", cmd: "vim index.html" },
+          { prefix: "[root@bwu webs1]# ", cmd: "cd .." },
+          { prefix: "[root@bwu html]# ", cmd: "cd webs2" },
+          { prefix: "[root@bwu webs2]# ", cmd: "vim index.html" },
+          { prefix: "[root@bwu webs2]# ", cmd: "vim /etc/hosts" },
+          { prefix: "[root@bwu webs2]# ", cmd: "systemctl restart httpd" },
+          { prefix: "[root@bwu webs2]# ", cmd: "systemctl status httpd" }
+        ]
+      },
+      {
+        id: 6,
+        code: "Assignment 06",
+        title: "Configure the Mail Server",
+        shellTitle: "root@postfix:~",
+        commands: [
+          { prefix: "[root@localhost ~]# ", cmd: "hostnamectl set-hostname postfix.bwu.com" },
+          { prefix: "[root@localhost ~]# ", cmd: "hostnamectl" },
+          { prefix: "[root@localhost ~]# ", cmd: "logout" },
+          { prefix: "[root@postfix ~]# ", cmd: "su" },
+          { prefix: "[root@postfix ~]# ", cmd: "vim /etc/hosts" },
+          { prefix: "[root@postfix ~]# ", cmd: "yum install postfix -y" },
+          { prefix: "[root@postfix ~]# ", cmd: "yum install s-nail -y" },
+          { prefix: "[root@postfix ~]# ", cmd: "cd /etc/postfix" },
+          { prefix: "[root@postfix postfix]# ", cmd: "ls" },
+          { prefix: "[root@postfix postfix]# ", cmd: "vim main.cf" },
+          { prefix: "[root@postfix ~]# ", cmd: "useradd user1" },
+          { prefix: "[root@postfix ~]# ", cmd: "passwd user1" },
+          { prefix: "[root@postfix ~]# ", cmd: "useradd user2" },
+          { prefix: "[root@postfix ~]# ", cmd: "passwd user2" },
+          { prefix: "[root@postfix ~]# ", cmd: "yum install telnet -y" },
+          { prefix: "[root@postfix ~]# ", cmd: "systemctl enable postfix" },
+          { prefix: "[root@postfix ~]# ", cmd: "systemctl start postfix" },
+          { prefix: "[root@postfix ~]# ", cmd: "systemctl status postfix" },
+          { prefix: "[root@postfix ~]# ", cmd: "telnet localhost smtp" },
+          { prefix: "[root@postfix ~]# ", cmd: "su - user2" },
+          { prefix: "[user2@postfix ~]$ ", cmd: "cd ~" },
+          { prefix: "[user2@postfix ~]$ ", cmd: "ls -l" },
+          { prefix: "[user2@postfix ~]$ ", cmd: "cd Maildir" },
+          { prefix: "[user2@postfix Maildir]$ ", cmd: "cd new" },
+          { prefix: "[user2@postfix new]$ ", cmd: "ls -l" },
+          { prefix: "[user2@postfix new]$ ", cmd: "cat 17424..." },
+          { prefix: "[root@postfix ~]# ", cmd: 'echo "can i call you?" | mail -s "Emergency" user2@localhost' },
+          { prefix: "[root@postfix ~]# ", cmd: "su - user2" },
+          { prefix: "[user2@postfix ~]$ ", cmd: "cd ~" },
+          { prefix: "[user2@postfix ~]$ ", cmd: "ls -l" },
+          { prefix: "[user2@postfix ~]$ ", cmd: "cd Maildir" },
+          { prefix: "[user2@postfix Maildir]$ ", cmd: "ls -l" },
+          { prefix: "[user2@postfix Maildir]$ ", cmd: "cd new" },
+          { prefix: "[user2@postfix new]$ ", cmd: "ls -l" },
+          { prefix: "[user2@postfix new]$ ", cmd: "cat 174..." },
+          { prefix: "[root@postfix ~]# ", cmd: "yum install dovecot" },
+          { prefix: "[root@postfix ~]# ", cmd: "cd /etc/dovecot" },
+          { prefix: "[root@postfix dovecot]# ", cmd: "vim dovecot.conf" },
+          { prefix: "[root@postfix dovecot]# ", cmd: "cd conf.d" },
+          { prefix: "[root@postfix conf.d]# ", cmd: "vim 10-mail.conf" },
+          { prefix: "[root@postfix conf.d]# ", cmd: "vim 10-auth.conf" },
+          { prefix: "[root@postfix conf.d]# ", cmd: "vim 10-master.conf" },
+          { prefix: "[root@postfix conf.d]# ", cmd: "vim /etc/hosts" },
+          { prefix: "[root@postfix conf.d]# ", cmd: "systemctl enable --now dovecot" },
+          { prefix: "[root@postfix conf.d]# ", cmd: "telnet localhost pop3" },
+          { prefix: "[root@postfix ~]# ", cmd: "yum install sendmail" },
+          { prefix: "[root@postfix ~]# ", cmd: "vim /tmp/mail.txt" },
+          { prefix: "[root@postfix ~]# ", cmd: "systemctl enable --now sendmail" },
+          { prefix: "[root@postfix ~]# ", cmd: "sendmail user1@localhost < /tmp/mail.txt" },
+          { prefix: "[root@postfix ~]# ", cmd: "cd /var/spool/mail" },
+          { prefix: "[root@postfix mail]# ", cmd: "cat user1" }
+        ]
+      },
+      {
+        id: 7,
+        code: "Assignment 07",
+        title: "Configure NFS File Sharing",
+        shellTitle: "root@nfsserver:~",
+        commands: [
+          { prefix: "[root@localhost ~]# ", cmd: "hostnamectl set-hostname nfsserver.bwu.com" },
+          { prefix: "[root@nfsserver ~]# ", cmd: "yum install nfs-utils" },
+          { prefix: "[root@nfsserver ~]# ", cmd: "systemctl enable --now nfs-server" },
+          { prefix: "[root@nfsserver ~]# ", cmd: "rpcinfo -p | grep nfs" },
+          { prefix: "[root@nfsserver ~]# ", cmd: "mkdir -p /mnt/nfs_share/docs" },
+          { prefix: "[root@nfsserver ~]# ", cmd: "ls -ld /mnt/nfs_share/docs" },
+          { prefix: "[root@nfsserver ~]# ", cmd: "chown -R nobody: /mnt/nfs_share/docs" },
+          { prefix: "[root@nfsserver ~]# ", cmd: "ls -ld /mnt/nfs_share/docs" },
+          { prefix: "[root@nfsserver ~]# ", cmd: "chmod -R 777 /mnt/nfs_share/docs" },
+          { prefix: "[root@nfsserver ~]# ", cmd: "vim /etc/exports" },
+          { prefix: "[root@nfsserver ~]# ", cmd: "exportfs -arv" },
+          { prefix: "[root@nfsserver ~]# ", cmd: "firewall-cmd --add-service=nfs --permanent" },
+          { prefix: "[root@nfsserver ~]# ", cmd: "firewall-cmd --add-service=rpc-bind --permanent" },
+          { prefix: "[root@nfsserver ~]# ", cmd: "firewall-cmd --add-service=mountd --permanent" },
+          { prefix: "[root@nfsserver ~]# ", cmd: "firewall-cmd --reload" },
+          { prefix: "[root@nfsserver ~]# ", cmd: "firewall-cmd --list-all" },
+          { prefix: "[root@localhost ~]# ", cmd: "hostnamectl set-hostname nfsclient.bwu.com" },
+          { prefix: "[root@nfsclient ~]# ", cmd: "hostnamectl" },
+          { prefix: "[root@nfsclient ~]# ", cmd: "yum install nfs-utils nfs4-acl-tools" },
+          { prefix: "[root@nfsclient ~]# ", cmd: "showmount -e 192.168.10.2" },
+          { prefix: "[root@nfsclient ~]# ", cmd: "mkdir -p /mnt/nfs_client" },
+          { prefix: "[root@nfsclient ~]# ", cmd: "mount -t nfs 192.168.10.2:/mnt/nfs_share/docs /mnt/nfs_client" },
+          { prefix: "[root@nfsclient ~]# ", cmd: "cd /mnt/nfs_client" },
+          { prefix: "[root@nfsclient nfs_client]# ", cmd: 'echo "Hello" > file1.txt' }
+        ]
+      },
+      {
+        id: 8,
+        code: "Assignment 08",
+        title: "Configure the Samba File Sharing",
+        shellTitle: "root@sambasrv:~",
+        commands: [
+          { prefix: "[root@localhost ~]# ", cmd: "hostnamectl set-hostname sambasrv.bwu.com" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "yum install samba samba-common samba-client" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "mkdir -p /srv/samba/anonymous" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "chmod -R 0755 /srv/samba/anonymous" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "chown -R nobody:nobody /srv/samba/anonymous" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "ls -ldZ /srv/samba/anonymous" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "chcon -t samba_share_t /srv/samba/anonymous" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "ll /etc/samba/smb.conf" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "cp /etc/samba/smb.conf /etc/samba/smb.conf.bak" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "vim /etc/samba/smb.conf" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "testparm" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "firewall-cmd --add-service=samba --permanent" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "firewall-cmd --reload" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "firewall-cmd --list-all" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "systemctl enable --now smb" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "systemctl enable --now nmb" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "man smb.conf" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "groupadd smbgroup" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "tail -2 /etc/group" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "useradd -G smbgroup xyz" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "tail -2 /etc/passwd" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "passwd xyz" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "mkdir -p /srv/samba/share" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "chown -R root:smbgroup /srv/samba/share" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "chmod -R 0770 /srv/samba/share" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "chcon -t samba_share_t /srv/samba/share" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "smbpasswd -a xyz" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "vim /etc/samba/smb.conf" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "systemctl enable --now smb" },
+          { prefix: "[root@sambasrv ~]# ", cmd: "systemctl enable --now nmb" },
+          { prefix: "[root@localhost ~]# ", cmd: "hostnamectl set-hostname smbcli.bwu.com" },
+          { prefix: "[root@smbcli ~]# ", cmd: "yum install -y samba*" },
+          { prefix: "[root@smbcli ~]# ", cmd: "mkdir -p /mnt/samba" },
+          { prefix: "[root@smbcli ~]# ", cmd: "smbclient -L 192.168.10.1 -U xyz" },
+          { prefix: "[root@smbcli ~]# ", cmd: "mount -t cifs -o username=xyz,password=6543 //192.168.10.1/share /mnt/samba" },
+          { prefix: "[root@smbcli ~]# ", cmd: "df -hT" }
+        ]
+      },
+      {
+        id: 9,
+        code: "Assignment 09",
+        title: "Security Management",
+        shellTitle: "root@localhost:~",
+        commands: [
+          { prefix: "[root@localhost ~]# ", cmd: "getenforce" },
+          { prefix: "[root@localhost ~]# ", cmd: "sestatus" },
+          { prefix: "[root@localhost ~]# ", cmd: "setenforce 1" },
+          { prefix: "[root@localhost ~]# ", cmd: "setenforce 0" },
+          { prefix: "[root@localhost ~]# ", cmd: "vim /etc/selinux/config" },
+          { prefix: "[root@localhost ~]# ", cmd: "getsebool -a" },
+          { prefix: "[root@localhost ~]# ", cmd: "getsebool -a | grep httpd" },
+          { prefix: "[root@localhost ~]# ", cmd: "ss -tuln" },
+          { prefix: "[root@localhost ~]# ", cmd: "cd /var/www/html" },
+          { prefix: "[root@localhost html]# ", cmd: "ls -dZ" },
+          { prefix: "[root@localhost html]# ", cmd: "vim index.html" },
+          { prefix: "[root@localhost html]# ", cmd: "systemctl start --now httpd" },
+          { prefix: "[root@localhost html]# ", cmd: "curl http://localhost" },
+          { prefix: "[root@localhost ~]# ", cmd: "mkdir /test" },
+          { prefix: "[root@localhost ~]# ", cmd: "cd /test" },
+          { prefix: "[root@localhost test]# ", cmd: "vim index.html" },
+          { prefix: "[root@localhost test]# ", cmd: "vim /etc/httpd/conf/httpd.conf" },
+          { prefix: "[root@localhost test]# ", cmd: "systemctl restart httpd" },
+          { prefix: "[root@localhost test]# ", cmd: "curl http://localhost" },
+          { prefix: "[root@localhost test]# ", cmd: "journalctl -b" },
+          { prefix: "[root@localhost ~]# ", cmd: "getsebool -a | grep httpd" },
+          { prefix: "[root@localhost ~]# ", cmd: "setsebool -P httpd_enable_homedirs on" },
+          { prefix: "[root@localhost ~]# ", cmd: "semanage port -a -t http_port_t -p tcp 82" },
+          { prefix: "[root@localhost ~]# ", cmd: "systemctl restart httpd" },
+          { prefix: "[root@localhost ~]# ", cmd: "ss -tuln" },
+          { prefix: "[root@localhost ~]# ", cmd: 'semanage fcontext -a -t httpd_sys_content_t "/test(/.*)?"' },
+          { prefix: "[root@localhost ~]# ", cmd: "ls -dZ /test" },
+          { prefix: "[root@localhost ~]# ", cmd: "restorecon -Rv /test" },
+          { prefix: "[root@localhost ~]# ", cmd: "systemctl restart httpd" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --add-port=82/tcp --permanent" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --add-service=http --permanent" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --reload" },
+          { prefix: "[root@localhost ~]# ", cmd: "ss -tuln" },
+          { prefix: "[root@localhost ~]# ", cmd: "curl http://localhost:82/index.html" },
+          { prefix: "[root@localhost ~]# ", cmd: "systemctl status firewalld" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --state" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --get-zones" },
+          { prefix: "[root@localhost ~]# ", cmd: "yum install firewall-config" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-config" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --get-active-zones" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --get-default-zone" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --add-service=http --permanent" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --list-all" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --zone=dmz --add-service=http --permanent" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --reload" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --list-all --zone=dmz" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --zone=public --add-port=80/tcp --permanent" },
+          { prefix: "[root@localhost ~]# ", cmd: `firewall-cmd --permanent --zone=public --add-rich-rule='rule family="ipv4" source address="192.168.10.10" service name="http" accept'` },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --reload" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --zone=public --list-rich-rules" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --zone=public --list-all" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --permanent --zone=public --add-interface=ens160" },
+          { prefix: "[root@localhost ~]# ", cmd: `firewall-cmd --permanent --zone=public --add-rich-rule='rule family="ipv4" source address="192.168.20.10" reject'` },
+          { prefix: "[root@localhost ~]# ", cmd: `firewall-cmd --permanent --zone=public --add-rich-rule='rule family="ipv4" source address="192.168.30.10" port port="4040" protocol="tcp" accept'` },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --reload" },
+          { prefix: "[root@localhost ~]# ", cmd: "firewall-cmd --zone=public --list-all" }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    let isOverviewMode = true;
+    let isTerminalOpen = false;
+    let isMaximized = true;
+    let activeAssignmentId = null; // null = All Assignments (01-09), 1..9 = individual assignment
+    let currentFontSize = 14;
+
+    // DOM References
+    const body = document.body;
+    const btnActivities = document.getElementById("btn-activities");
+    const gnomeClock = document.getElementById("gnome-clock");
+    const workspaceCard = document.getElementById("workspace-card");
+    const dockTerminalBtn = document.getElementById("dock-terminal-btn");
+    const terminalActiveDot = document.getElementById("terminal-active-dot");
+    const dockAppsBtn = document.getElementById("dock-apps-btn");
+    const appsModal = document.getElementById("apps-modal");
+    const appsModalGrid = document.getElementById("apps-modal-grid");
+    const closeAppsModal = document.getElementById("close-apps-modal");
+
+    const overviewSearchInput = document.getElementById("overview-search-input");
+    const overviewSearchResults = document.getElementById("overview-search-results");
+
+    const termWindow = document.getElementById("terminal-window");
+    const termTitlebar = document.getElementById("terminal-titlebar");
+    const termTitleText = document.getElementById("terminal-title-text");
+    const termScreen = document.getElementById("term-screen");
+    const termOutput = document.getElementById("term-output");
+    const termSearchBar = document.getElementById("term-search-bar");
+    const termSearchInput = document.getElementById("term-search-input");
+    const termSearchCount = document.getElementById("term-search-count");
+    const toastBox = document.getElementById("toast-box");
+
+    const btnNewTabMenu = document.getElementById("btn-new-tab-menu");
+    const assignmentsPopover = document.getElementById("assignments-popover");
+    const popoverLabList = document.getElementById("popover-lab-list");
+    const popoverShowAll = document.getElementById("popover-show-all");
+    const btnHamburgerMenu = document.getElementById("btn-hamburger-menu");
+    const hamburgerPopover = document.getElementById("hamburger-popover");
+    const menuMaxLabel = document.getElementById("menu-max-label");
+
+    // =========================================================================
+    // HELPERS: CLOCK, TOAST, CLIPBOARD, ESCAPE, MODE
+    // =========================================================================
+    function updateClock() {
+      const now = new Date();
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const day = String(now.getDate()).padStart(2, "0");
+      const mon = months[now.getMonth()];
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      gnomeClock.textContent = `${day} ${mon} ${hh}:${mm}`;
+    }
+    updateClock();
+    setInterval(updateClock, 10000);
+
+    let toastTimer = null;
+    function showDesktopToast(msg) {
+      toastBox.textContent = msg;
+      toastBox.classList.remove("opacity-0", "translate-y-[-4px]");
+      toastBox.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastBox.classList.add("opacity-0", "translate-y-[-4px]");
+        toastBox.classList.remove("opacity-100", "translate-y-0");
+      }, 2200);
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        if (successMsg) showDesktopToast(successMsg);
+      } catch (err) {
+        showDesktopToast("Copy failed");
+      }
+    }
+
+    function escapeHTML(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function closeAllPopovers() {
+      assignmentsPopover.classList.add("hidden");
+      hamburgerPopover.classList.add("hidden");
+    }
+
+    function setMode(overview) {
+      isOverviewMode = overview;
+      if (overview) {
+        body.classList.add("mode-overview");
+        body.classList.remove("mode-desktop");
+        if (isTerminalOpen) termWindow.classList.add("term-hidden");
+        closeAllPopovers();
+      } else {
+        body.classList.remove("mode-overview");
+        body.classList.add("mode-desktop");
+        overviewSearchResults.classList.add("hidden");
+        if (isTerminalOpen) termWindow.classList.remove("term-hidden");
+      }
+    }
+
+    btnActivities.addEventListener("click", () => {
+      setMode(!isOverviewMode);
+    });
+
+    workspaceCard.addEventListener("click", () => {
+      if (isOverviewMode) {
+        openTerminal(activeAssignmentId);
+      }
+    });
+
+    // =========================================================================
+    // TERMINAL WINDOW OPEN / CLOSE / MAXIMIZE
+    // =========================================================================
+    function openTerminal(assignmentId = null, highlightCmdText = null) {
+      isTerminalOpen = true;
+      isMaximized = true;
+      termWindow.classList.add("term-maximized");
+      menuMaxLabel.textContent = "Restore Window";
+      terminalActiveDot.classList.remove("hidden");
+      setMode(false);
+      termWindow.classList.remove("term-hidden");
+      if (assignmentId !== null) {
+        loadAssignment(assignmentId, highlightCmdText);
+      } else {
+        showAllAssignments();
+      }
+    }
+
+    function toggleMaximize() {
+      isMaximized = !isMaximized;
+      if (!isMaximized) {
+        termWindow.classList.remove("term-maximized");
+        termWindow.style.top = "calc(50% + 13px)";
+        termWindow.style.left = "50%";
+        termWindow.style.transform = "translate(-50%, -50%)";
+        termWindow.style.width = "88vw";
+        termWindow.style.height = "82vh";
+      } else {
+        termWindow.classList.add("term-maximized");
+      }
+      menuMaxLabel.textContent = isMaximized ? "Restore Window" : "Maximize Window";
+    }
+
+    function closeTerminal() {
+      isTerminalOpen = false;
+      isMaximized = true;
+      termWindow.classList.add("term-maximized");
+      menuMaxLabel.textContent = "Restore Window";
+      terminalActiveDot.classList.add("hidden");
+      termWindow.classList.add("term-hidden");
+      closeAllPopovers();
+      setMode(true);
+    }
+
+    dockTerminalBtn.addEventListener("click", () => {
+      if (!isTerminalOpen) {
+        openTerminal(activeAssignmentId);
+      } else if (isOverviewMode) {
+        setMode(false);
+        termWindow.classList.remove("term-hidden");
+      } else {
+        termWindow.classList.toggle("term-hidden");
+      }
+    });
+
+    document.getElementById("btn-term-close").addEventListener("click", closeTerminal);
+
+    // Double-click titlebar to toggle maximize/restore
+    termTitlebar.addEventListener("dblclick", (e) => {
+      if (e.target.closest("button")) return;
+      toggleMaximize();
+    });
+
+    // =========================================================================
+    // POPOVERS & APPS MODAL RENDERING
+    // =========================================================================
+    function renderAssignmentMenus() {
+      popoverLabList.innerHTML = "";
+      popoverShowAll.className = `w-full text-left px-3.5 py-1.5 text-[12px] hover:bg-white/10 cursor-pointer ${
+        activeAssignmentId === null ? "bg-white/15 text-white font-semibold" : "text-[#e5e5e5]"
+      }`;
+
+      LAB_ASSIGNMENTS.forEach((lab) => {
+        const isActive = lab.id === activeAssignmentId;
+        const btn = document.createElement("button");
+        btn.className = `w-full text-left px-3.5 py-1.5 text-[12px] hover:bg-white/10 cursor-pointer flex items-center justify-between gap-2 ${
+          isActive ? "bg-white/15 text-white font-semibold" : "text-[#e5e5e5]"
+        }`;
+        btn.innerHTML = `<span class="truncate">${lab.code} — ${lab.title}</span>`;
+        btn.addEventListener("click", () => {
+          closeAllPopovers();
+          loadAssignment(lab.id);
+        });
+        popoverLabList.appendChild(btn);
+      });
+    }
+
+    btnNewTabMenu.addEventListener("click", (e) => {
+      e.stopPropagation();
+      hamburgerPopover.classList.add("hidden");
+      renderAssignmentMenus();
+      assignmentsPopover.classList.toggle("hidden");
+    });
+
+    btnHamburgerMenu.addEventListener("click", (e) => {
+      e.stopPropagation();
+      assignmentsPopover.classList.add("hidden");
+      hamburgerPopover.classList.toggle("hidden");
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#assignments-popover") && !e.target.closest("#btn-new-tab-menu")) {
+        assignmentsPopover.classList.add("hidden");
+      }
+      if (!e.target.closest("#hamburger-popover") && !e.target.closest("#btn-hamburger-menu")) {
+        hamburgerPopover.classList.add("hidden");
+      }
+    });
+
+    popoverShowAll.addEventListener("click", () => {
+      closeAllPopovers();
+      showAllAssignments();
+    });
+
+    document.getElementById("menu-toggle-max").addEventListener("click", () => {
+      closeAllPopovers();
+      toggleMaximize();
+    });
+
+    document.getElementById("menu-font-inc").addEventListener("click", () => {
+      currentFontSize = Math.min(22, currentFontSize + 1);
+      termScreen.style.fontSize = `${currentFontSize}px`;
+    });
+
+    document.getElementById("menu-font-dec").addEventListener("click", () => {
+      currentFontSize = Math.max(10, currentFontSize - 1);
+      termScreen.style.fontSize = `${currentFontSize}px`;
+    });
+
+    document.getElementById("menu-font-reset").addEventListener("click", () => {
+      currentFontSize = 14;
+      termScreen.style.fontSize = `${currentFontSize}px`;
+    });
+
+    function renderAppsModal() {
+      appsModalGrid.innerHTML = "";
+      LAB_ASSIGNMENTS.forEach((lab) => {
+        const card = document.createElement("button");
+        card.className = "text-left p-3.5 rounded-xl bg-[#323232] hover:bg-[#3d3d3d] border border-white/10 transition-all cursor-pointer flex flex-col gap-1";
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold text-gray-300">${lab.code}</span>
+            <span class="text-[10px] text-gray-400 font-mono-term">${lab.commands.length} cmds</span>
+          </div>
+          <div class="text-[13px] font-medium text-white">${lab.title}</div>
+        `;
+        card.addEventListener("click", () => {
+          appsModal.classList.add("hidden");
+          openTerminal(lab.id);
+        });
+        appsModalGrid.appendChild(card);
+      });
+    }
+
+    dockAppsBtn.addEventListener("click", () => {
+      renderAppsModal();
+      appsModal.classList.remove("hidden");
+    });
+    closeAppsModal.addEventListener("click", () => appsModal.classList.add("hidden"));
+    appsModal.addEventListener("click", (e) => {
+      if (e.target === appsModal) appsModal.classList.add("hidden");
+    });
+
+    // =========================================================================
+    // RENDER TERMINAL LINES (STRICTLY PLAIN WHITE TEXT ONLY — MANUAL COPY)
+    // =========================================================================
+    function createCommandLineElement(prefix, cmd, highlight = false) {
+      const row = document.createElement("div");
+      row.className = `cmd-line px-1 py-0.5 text-[#f2f2f2] break-all whitespace-pre-wrap ${
+        highlight ? "cmd-highlighted" : ""
+      }`;
+      row.dataset.cmd = cmd;
+      row.textContent = `${prefix}${cmd}`;
+      return row;
+    }
+
+    function appendPlainLine(text) {
+      const div = document.createElement("div");
+      div.className = "px-1 py-0.5 text-[#f2f2f2] whitespace-pre-wrap break-words";
+      div.textContent = text;
+      termOutput.appendChild(div);
+    }
+
+    function appendAssignmentBlock(lab, highlightCmdText = null) {
+      let highlightedEl = null;
+      appendPlainLine(`[root@localhost ~]# ########## ${lab.title} ##########`);
+
+      lab.commands.forEach((item) => {
+        const isMatch = highlightCmdText && item.cmd.toLowerCase() === highlightCmdText.toLowerCase();
+        const el = createCommandLineElement(item.prefix, item.cmd, isMatch);
+        if (isMatch && !highlightedEl) highlightedEl = el;
+        termOutput.appendChild(el);
+      });
+      return highlightedEl;
+    }
+
+    function loadAssignment(id, highlightCmdText = null) {
+      const lab = LAB_ASSIGNMENTS.find((l) => l.id === id) || LAB_ASSIGNMENTS[0];
+      activeAssignmentId = lab.id;
+      termTitleText.textContent = `root@localhost:~ — ${lab.code}`;
+      renderAssignmentMenus();
+
+      termOutput.innerHTML = "";
+      const highlightedEl = appendAssignmentBlock(lab, highlightCmdText);
+
+      if (highlightedEl) {
+        setTimeout(() => highlightedEl.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+      } else {
+        termScreen.scrollTop = 0;
+      }
+    }
+
+    function showAllAssignments() {
+      activeAssignmentId = null;
+      termTitleText.textContent = "root@localhost:~";
+      renderAssignmentMenus();
+      termOutput.innerHTML = "";
+      LAB_ASSIGNMENTS.forEach((lab, idx) => {
+        if (idx > 0) appendPlainLine("");
+        appendAssignmentBlock(lab, null);
+      });
+      termScreen.scrollTop = 0;
+    }
+
+    // Global Ctrl+F shortcut to open in-terminal search when terminal is visible
+    document.addEventListener("keydown", (e) => {
+      if (!isTerminalOpen || isOverviewMode) return;
+      if (e.ctrlKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        openTermSearch();
+      }
+    });
+
+    // =========================================================================
+    // IN-TERMINAL SEARCH (Ctrl+F)
+    // =========================================================================
+    function openTermSearch() {
+      termSearchBar.classList.remove("hidden");
+      termSearchInput.focus();
+      termSearchInput.select();
+    }
+    function closeTermSearch() {
+      termSearchBar.classList.add("hidden");
+      termSearchInput.value = "";
+      termSearchCount.textContent = "";
+      document.querySelectorAll(".cmd-line").forEach((el) => el.classList.remove("hidden", "cmd-highlighted"));
+    }
+
+    document.getElementById("btn-term-search").addEventListener("click", openTermSearch);
+    document.getElementById("btn-close-term-search").addEventListener("click", closeTermSearch);
+
+    termSearchInput.addEventListener("input", () => {
+      const q = termSearchInput.value.trim().toLowerCase();
+      const lines = document.querySelectorAll(".cmd-line");
+      let matches = 0;
+      lines.forEach((el) => {
+        const text = (el.dataset.cmd || "").toLowerCase();
+        if (!q || text.includes(q)) {
+          el.classList.remove("hidden");
+          if (q) {
+            el.classList.add("cmd-highlighted");
+            matches++;
+          } else {
+            el.classList.remove("cmd-highlighted");
+          }
+        } else {
+          el.classList.add("hidden");
+          el.classList.remove("cmd-highlighted");
+        }
+      });
+      termSearchCount.textContent = q ? `${matches} match${matches === 1 ? "" : "es"}` : "";
+    });
+
+    termSearchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeTermSearch();
+    });
+
+    // =========================================================================
+    // OVERVIEW GLOBAL SEARCH (ASSIGNMENTS + COMMANDS)
+    // =========================================================================
+    overviewSearchInput.addEventListener("input", () => {
+      const q = overviewSearchInput.value.trim().toLowerCase();
+      if (!q) {
+        overviewSearchResults.classList.add("hidden");
+        overviewSearchResults.innerHTML = "";
+        return;
+      }
+
+      const results = [];
+      LAB_ASSIGNMENTS.forEach((lab) => {
+        if (lab.title.toLowerCase().includes(q) || lab.code.toLowerCase().includes(q)) {
+          results.push({ type: "lab", lab });
+        }
+        lab.commands.forEach((c) => {
+          if (c.cmd.toLowerCase().includes(q)) {
+            results.push({ type: "cmd", lab, cmd: c.cmd, prefix: c.prefix });
+          }
+        });
+      });
+
+      if (results.length === 0) {
+        overviewSearchResults.innerHTML = `<div class="p-3 text-xs text-gray-400 text-center">No matching labs or commands found</div>`;
+      } else {
+        overviewSearchResults.innerHTML = "";
+        results.slice(0, 14).forEach((res) => {
+          const item = document.createElement("button");
+          item.className = "w-full text-left px-3.5 py-2 hover:bg-white/10 transition-colors cursor-pointer flex flex-col gap-0.5";
+          if (res.type === "lab") {
+            item.innerHTML = `
+              <span class="text-[11px] font-semibold text-gray-300">${res.lab.code}</span>
+              <span class="text-xs text-white font-medium">${res.lab.title}</span>
+            `;
+            item.addEventListener("click", () => {
+              overviewSearchInput.value = "";
+              openTerminal(res.lab.id);
+            });
+          } else {
+            item.innerHTML = `
+              <span class="text-[10px] text-gray-400">${res.lab.code} — ${res.lab.title}</span>
+              <span class="text-xs font-mono-term text-white truncate">${escapeHTML(res.cmd)}</span>
+            `;
+            item.addEventListener("click", () => {
+              overviewSearchInput.value = "";
+              openTerminal(res.lab.id, res.cmd);
+            });
+          }
+          overviewSearchResults.appendChild(item);
+        });
+      }
+      overviewSearchResults.classList.remove("hidden");
+    });
+
+    // =========================================================================
+    // DRAGGABLE & RESIZABLE TERMINAL WINDOW
+    // =========================================================================
+    let isDragging = false;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+
+    termTitlebar.addEventListener("mousedown", (e) => {
+      if (e.target.closest("button")) return;
+      isDragging = true;
+      const rect = termWindow.getBoundingClientRect();
+      termWindow.style.transform = "none";
+      termWindow.style.left = `${rect.left}px`;
+      termWindow.style.top = `${rect.top}px`;
+      dragOffsetX = e.clientX - rect.left;
+      dragOffsetY = e.clientY - rect.top;
+    });
+
+    let isResizing = false;
+    let resizeStartX = 0;
+    let resizeStartY = 0;
+    let startWidth = 0;
+    let startHeight = 0;
+
+    document.getElementById("term-resize-handle").addEventListener("mousedown", (e) => {
+      e.stopPropagation();
+      isResizing = true;
+      const rect = termWindow.getBoundingClientRect();
+      termWindow.style.transform = "none";
+      termWindow.style.left = `${rect.left}px`;
+      termWindow.style.top = `${rect.top}px`;
+      resizeStartX = e.clientX;
+      resizeStartY = e.clientY;
+      startWidth = rect.width;
+      startHeight = rect.height;
+    });
+
+    document.addEventListener("mousemove", (e) => {
+      if (isDragging) {
+        const newLeft = Math.max(0, Math.min(window.innerWidth - 120, e.clientX - dragOffsetX));
+        const newTop = Math.max(26, Math.min(window.innerHeight - 60, e.clientY - dragOffsetY));
+        termWindow.style.left = `${newLeft}px`;
+        termWindow.style.top = `${newTop}px`;
+      } else if (isResizing) {
+        const newW = Math.max(360, startWidth + (e.clientX - resizeStartX));
+        const newH = Math.max(260, startHeight + (e.clientY - resizeStartY));
+        termWindow.style.width = `${newW}px`;
+        termWindow.style.height = `${newH}px`;
+      }
+    });
+
+    document.addEventListener("mouseup", () => {
+      isDragging = false;
+      isResizing = false;
+    });
+
+    renderAssignmentMenus();
+  </script>
+</body>
+</html>
